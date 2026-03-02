@@ -1,0 +1,36 @@
+package cfg
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/spf13/pflag"
+)
+
+const (
+	// CfgFile
+	CfgFile = "config.file"
+	// CfgSave triggers periodic config saves
+	CfgSave = "config.save"
+
+	// LogLevel error warn info debug
+	LogLevel = "log.level"
+	// LogSource should we log the source
+	LogSource = "log.source"
+	// LogJson log in json
+	LogJson = "log.json"
+)
+
+var (
+	// DefaultConfluenceMaxAge is the max age of a confluence page to be included
+	DefaultConfluenceMaxAge = 7 * 365 * 24 * time.Hour
+)
+
+func init() {
+	pflag.Bool(CfgSave, false, "Should the configs be written to file periodically")
+	pflag.String(CfgFile, fmt.Sprintf("%s.yml", appName), "File with the config to load")
+	pflag.String(LogLevel, "warn", "Set the loglevel: error warn info debug trace off")
+	pflag.Bool(LogSource, false, "Log the source line")
+	pflag.Bool(LogJson, false, "Log in json")
+
+}

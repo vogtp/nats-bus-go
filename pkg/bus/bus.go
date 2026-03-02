@@ -1,0 +1,80 @@
+package bus
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+)
+
+type Bus struct {
+	sl  *slog.Logger
+	ctx context.Context
+
+	Conn      *nats.Conn
+	jetstream jetstream.JetStream
+}
+
+func New(ctx context.Context, sl *slog.Logger) (*Bus, error) {
+	natsURL := nats.DefaultURL
+	conn, err := nats.Connect(natsURL)
+	if err != nil {
+		return nil, fmt.Errorf("connect to nats: %w", err)
+	}
+
+	js, err := jetstream.New(conn)
+	if err != nil {
+		return nil, fmt.Errorf("connect to nats jetstream: %w", err)
+	}
+	b := &Bus{
+		ctx:       ctx,
+		sl:        sl.With("nats.url", natsURL),
+		Conn:      conn,
+		jetstream: js,
+	}
+	return b, nil
+}
+
+func (b *Bus) Close() error {
+	if b.Conn != nil {
+		b.Conn.Drain()
+	}
+	return nil
+}
+
+func (b *Bus) GetConsumer(name string, filterSubjects []string) (jetstream.Consumer, error) {
+	stream, err := b.getStream()
+	if err != nil {
+		return nil, err
+	}
+	return stream.CreateOrUpdateConsumer(b.ctx, jetstream.ConsumerConfig{
+		Name:           name,
+		Durable:        name,
+		FilterSubjects: filterSubjects,
+	})
+}
+
+func (b *Bus) Publish(subj string, data []byte) error {
+	_, err := b.getStream()
+	if err != nil {
+		return err
+	}
+	_, err = b.jetstream.Publish(b.ctx, subj, data)
+	return err
+}
+
+func (b *Bus) getStream() (jetstream.Stream, error) {
+	jsCfg := jetstream.StreamConfig{
+		Name:     "OIM-Test",
+		Subjects: []string{"oim.>"},
+		Storage:  jetstream.MemoryStorage, //FIXME memory storage only for testing
+	}
+	s, err := b.jetstream.CreateOrUpdateStream(b.ctx, jsCfg)
+	if err != nil {
+		return nil, err
+	}
+
+	return s, nil
+}
