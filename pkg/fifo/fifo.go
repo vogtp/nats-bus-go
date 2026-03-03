@@ -1,41 +1,58 @@
 package fifo
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
+func Create(_ context.Context, path string, mode uint32) (*File, error) {
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			if err := syscall.Mkfifo(path, mode); err != nil {
+				return nil, fmt.Errorf("create fifo: %w", err)
+			}
+		}
+		// if err := os.Remove(path); err != nil {
+		// 	return nil, fmt.Errorf("remove %s: %w", path, err)
+		// }
+	}
+
+	fd, err := unix.Open(path, unix.O_WRONLY, mode)
+	if err != nil {
+		return nil, fmt.Errorf("create %s: %w", path, err)
+	}
+	return &File{path: path, fd: fd}, nil
+}
+
 type File struct {
-	*os.File
+	path string
+	fd   int
 }
 
 func (f *File) Close() error {
-	err := f.File.Close()
-	if err2 := os.Remove(f.File.Name()); err != nil {
-		if err != nil {
-			err = fmt.Errorf("close fifo: %w; remove fifo: %w", err, err2)
-		} else {
-			err = err2
-		}
+	if f.fd < 1 {
+		return nil
 	}
-	return err
+	return unix.Close(f.fd)
 }
 
-func Create(path string, mode uint32) (*File, error) {
-	if _, err := os.Stat(path); err == nil {
-		if err := os.Remove(path); err != nil {
-			return nil, fmt.Errorf("remove %s: %w", path, err)
-		}
-	}
-	if err := syscall.Mkfifo(path, 0666); err != nil {
-		return nil, fmt.Errorf("create fifo: %w", err)
-	}
+func (f File) String() string {
+	return f.path
+}
 
-	fifo, err := os.Create(path)
+func (f *File) Write(b []byte) error {
+	// this blocks until a read call happens
+	cnt, err := unix.Write(f.fd, b)
 	if err != nil {
-		_ = os.Remove(path)
-		return nil, fmt.Errorf("open fifo: %w", err)
+		return fmt.Errorf("writing %s: %w", f.path, err)
 	}
-	return &File{File: fifo}, nil
+	if cnt != len(b) {
+		return fmt.Errorf("no enough written! should %d have %d", len(b), cnt)
+	}
+	return nil
 }
