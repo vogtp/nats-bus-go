@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -13,9 +14,10 @@ import (
 )
 
 var testFifoCmd = &cobra.Command{
-	Use:     "fifo <name> <subject>",
-	Short:   "OIM Bus System",
-	Aliases: []string{"f"},
+	Use:           "fifo <name> <subject>",
+	Short:         "OIM Bus System",
+	Aliases:       []string{"f"},
+	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 
@@ -51,38 +53,97 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 	}
 	fmt.Printf("Subscribe file %q to %q\n", name, subj)
 	idx := 0
-	consCtx, err := cons.Consume(func(msg jetstream.Msg) {
-		d := fmt.Sprintf("%s [%v] %s: %s\n", time.Now().Format(time.DateTime), idx, msg.Subject(), msg.Data())
-		if err := fifo.Write([]byte(d)); err != nil {
-			ll.Warn("Cannot write fifo", "fifo", fifo, "err", err)
-		}
-		// l, err := fifo.WriteString(d)
-		// if err != nil {
-		// 	ll.Error("Cannot write to fifo", "err", err, "fife", fifo)
-		// 	return
-		// }
-		// if l < len(d){
-		// 	ll.Info("Not written all", "written",l,"data",len(d))
-		// 	return
-		// }
-		// if err := fifo.Sync(); err != nil {
-		// 	ll.Debug("Cannot sync fifo", "fifo", fifo, "err", err)
-		// 	return
-		// }
-		// ll.Info("synced fifo", "fifo", fifo, "err", err)
-		idx++
-		if err := msg.Ack(); err != nil {
-			ll.Warn("Cannot ack message", "msg", msg)
-			return
-		}
-		fmt.Printf("Consumed: %d \n", idx)
+	// msgs, err := cons.Messages(jetstream.PullMaxMessages(1))
+	// if err != nil {
+	// 	return err
+	// }
+	// nextCtx := ctx
+	// for {
+	// 	msg, err := msgs.Next(jetstream.NextContext(nextCtx))
+	// 	if err != nil {
+	// 		ll.Info("Next: no more messages", "err", err)
+	// 		if err := fifo.Close(); err != nil {
+	// 			ll.Warn("Error closing fifo", "err", err)
+	// 			continue
+	// 		}
+	// 		if err := fifo.Open(); err != nil {
+	// 			ll.Warn("Error reopening fifo", "err", err)
+	// 			continue
+	// 		}
+	// 		nextCtx = ctx
+	// 		continue
+	// 	}
 
+	// 	d := fmt.Sprintf("%s [%v] %s: %s\n", time.Now().Format(time.DateTime), idx, msg.Subject(), msg.Data())
+	// 	if err := fifo.Write([]byte(d)); err != nil {
+	// 		ll.Warn("Cannot write fifo", "fifo", fifo, "err", err, "", msg.Headers())
+	// 		continue
+	// 	}
+	// 	idx++
+	// 	if err := msg.Ack(); err != nil {
+	// 		ll.Warn("Cannot ack message", "msg", msg)
+	// 		return err
+	// 	}
+	// 	fmt.Printf("Consumed: %d Pending: %d\n", idx, cons.CachedInfo().NumPending)
+
+	// 	nextCtx, _ = context.WithTimeout(ctx, 500*time.Millisecond)
+	// }
+
+	msgChan := make(chan jetstream.Msg, 1)
+	consCtx, err := cons.Consume(func(msg jetstream.Msg) {
+		msgChan <- msg
 	})
 	if err != nil {
 		panic(err)
 	}
-	_ = consCtx
-	// defer consCtx.Stop()
-	<-ctx.Done()
-	return nil
+	defer consCtx.Stop()
+	fmt.Printf("Consumer started, starting writer\n")
+	timer := time.NewTicker(500 * time.Millisecond)
+	last := time.Now()
+	flushed := true
+	var mu sync.Mutex
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-timer.C:
+			if flushed || time.Since(last) < 499*time.Millisecond {
+				continue
+			}
+			if !mu.TryLock() {
+				continue
+			}
+			fmt.Println("Flushing pipe")
+			if err := fifo.Close(); err != nil {
+				ll.Warn("Error closing fifo", "err", err)
+			}
+			if err := fifo.Open(); err != nil {
+				ll.Warn("Error reopening fifo", "err", err)
+			}
+			flushed = true
+			mu.Unlock()
+		case msg := <-msgChan:
+			mu.Lock()
+			d := fmt.Sprintf("%s [%v] %s: %s\n", time.Now().Format(time.DateTime), idx, msg.Subject(), msg.Data())
+			if err := fifo.Write([]byte(d)); err != nil {
+				ll.Warn("Cannot write fifo", "fifo", fifo, "err", err)
+				mu.Unlock()
+				continue
+			}
+			idx++
+			if err := msg.Ack(); err != nil {
+				ll.Warn("Cannot ack message", "msg", msg)
+				mu.Unlock()
+				continue
+			}
+			fmt.Printf("Consumed: %d Pending: %d\n", idx, cons.CachedInfo().NumPending)
+
+			if cons.CachedInfo().NumPending == 0 {
+				fmt.Println("Finished")
+			}
+			last = time.Now()
+			flushed = false
+			mu.Unlock()
+		}
+	}
 }
