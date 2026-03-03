@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"sync"
 	"syscall"
@@ -11,7 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func Create(_ context.Context, path string, mode uint32) (*File, error) {
+func Create(_ context.Context, sl *slog.Logger, path string, mode uint32) (*File, error) {
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			if err := syscall.Mkfifo(path, mode); err != nil {
@@ -23,7 +24,7 @@ func Create(_ context.Context, path string, mode uint32) (*File, error) {
 		// }
 	}
 
-	f := &File{path: path, mode: mode}
+	f := &File{sl: sl, path: path, mode: mode}
 	if err := f.Open(); err != nil {
 		return nil, err
 	}
@@ -31,6 +32,8 @@ func Create(_ context.Context, path string, mode uint32) (*File, error) {
 }
 
 type File struct {
+	sl *slog.Logger
+
 	path string
 	mode uint32
 
@@ -43,7 +46,7 @@ func (f *File) Open() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fd > 0 {
-		fmt.Printf("Not open fd==%d\n", f.fd)
+		f.log("Not open fd==%d\n", f.fd)
 		return nil
 	}
 
@@ -53,13 +56,13 @@ func (f *File) Open() error {
 	if err := syscall.Mkfifo(f.path, f.mode); err != nil {
 		return fmt.Errorf("create fifo: %w", err)
 	}
-	fmt.Printf("Opening %q (%d)\n", f.path, f.fd)
+	f.log("Opening %q (%d)\n", f.path, f.fd)
 	fd, err := unix.Open(f.path, unix.O_WRONLY, f.mode)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", f.path, err)
 	}
 	f.fd = fd
-	fmt.Printf("Opened %q (%d)\n", f.path, f.fd)
+	f.log("Opened %q (%d)\n", f.path, f.fd)
 	return nil
 }
 
@@ -77,7 +80,7 @@ func (f *File) Close() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fd < 1 {
-		fmt.Printf("Not close fd==%d\n", f.fd)
+		f.log("Not close fd==%d\n", f.fd)
 		return nil
 	}
 	if err := unix.Close(f.fd); err != nil {
@@ -86,7 +89,7 @@ func (f *File) Close() error {
 	if err := f.Remove(); err != nil {
 		return err
 	}
-	fmt.Printf("Closed %q (%d)\n", f.path, f.fd)
+	f.log("Closed %q (%d)\n", f.path, f.fd)
 	f.fd = 0
 	return nil
 }
@@ -95,11 +98,15 @@ func (f *File) String() string {
 	return f.path
 }
 
+func (f *File) log(format string, a ...any) {
+	f.sl.Debug(fmt.Sprintf(format, a))
+}
+
 func (f *File) Write(b []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fd < 1 {
-		fmt.Printf("Write open fd==%d\n", f.fd)
+		f.log("Write open fd==%d\n", f.fd)
 		if err := f.Open(); err != nil {
 			return err
 		}
