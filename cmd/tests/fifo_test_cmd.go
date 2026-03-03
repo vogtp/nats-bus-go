@@ -1,10 +1,12 @@
 package tests
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
 	"sync"
+	"text/template"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -127,15 +129,31 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 				mu.Unlock()
 			case msg := <-msgChan:
 				mu.Lock()
-				d := fmt.Sprintf("%s [%v] %s: %s\n", time.Now().Format(time.DateTime), idx, msg.Subject(), msg.Data())
-				if err := fifo.Write([]byte(d)); err != nil {
+				// tmpl:=template.Must(template.New(name).Parse("{{.Now}} [{{.Idx}}] {{.Subject}}: {{.Data}}\n"))
+
+				data := data{
+					Idx:     idx,
+					Now:     time.Now().Format(time.DateTime),
+					Subject: msg.Subject(),
+					Data:    string(msg.Data()),
+				}
+				var buf bytes.Buffer
+				if err := tmpl.Execute(&buf, data); err != nil {
+					ll.Warn("Execute template", "err", err)
+					msg.Nak()
+					continue
+				}
+				//d := fmt.Sprintf("%s [%v] %s: %s\n", time.Now().Format(time.DateTime), idx, msg.Subject(), msg.Data())
+				if err := fifo.Write(buf.Bytes()); err != nil {
 					ll.Warn("Cannot write fifo", "fifo", fifo, "err", err)
+					msg.Nak()
 					mu.Unlock()
 					continue
 				}
 				idx++
 				if err := msg.Ack(); err != nil {
 					ll.Warn("Cannot ack message", "msg", msg)
+					msg.Nak()
 					mu.Unlock()
 					continue
 				}
@@ -148,6 +166,17 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 		}
 	}()
 	<-ctx.Done()
-	os.Exit(0) //FIXME hackish to exit while fifo.Write is active, 
+	os.Exit(0) //FIXME hackish to exit while fifo.Write is active,
 	return nil
+}
+
+var (
+	tmpl = template.Must(template.New("bus").Parse("{{.Now}} [{{.Idx}}] {{.Subject}}: {{.Data}}\n"))
+)
+
+type data struct {
+	Now     string
+	Idx     int
+	Subject string
+	Data    string
 }
