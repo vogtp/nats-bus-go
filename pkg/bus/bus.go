@@ -4,9 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+)
+
+var (
+	week = time.Hour * 24 * 7
 )
 
 type Bus struct {
@@ -53,6 +58,8 @@ func (b *Bus) GetConsumer(name string, filterSubjects []string) (jetstream.Consu
 		Name:           name,
 		Durable:        name,
 		FilterSubjects: filterSubjects,
+		AckWait:        time.Second, // week,
+		MaxAckPending:  1,
 	})
 }
 
