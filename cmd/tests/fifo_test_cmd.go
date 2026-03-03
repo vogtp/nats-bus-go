@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"fmt"
+	"os"
 	"sync"
 	"time"
 
@@ -37,7 +38,7 @@ var testFifoCmd = &cobra.Command{
 
 func fifoWrite(ctx context.Context, name string, subj string) error {
 	ll := logger.New()
-	fifo, err := fifo.Create(ctx, name, 0666)
+	fifo, err := fifo.Create(ctx, ll, name, 0666)
 	if err != nil {
 		return fmt.Errorf("create fifo: %w", err)
 	}
@@ -96,54 +97,57 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 	if err != nil {
 		panic(err)
 	}
+	_ = consCtx
 	defer consCtx.Stop()
 	fmt.Printf("Consumer started, starting writer\n")
-	timer := time.NewTicker(500 * time.Millisecond)
-	last := time.Now()
-	flushed := true
-	var mu sync.Mutex
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-timer.C:
-			if flushed || time.Since(last) < 499*time.Millisecond {
-				continue
-			}
-			if !mu.TryLock() {
-				continue
-			}
-			fmt.Println("Flushing pipe")
-			if err := fifo.Close(); err != nil {
-				ll.Warn("Error closing fifo", "err", err)
-			}
-			if err := fifo.Open(); err != nil {
-				ll.Warn("Error reopening fifo", "err", err)
-			}
-			flushed = true
-			mu.Unlock()
-		case msg := <-msgChan:
-			mu.Lock()
-			d := fmt.Sprintf("%s [%v] %s: %s\n", time.Now().Format(time.DateTime), idx, msg.Subject(), msg.Data())
-			if err := fifo.Write([]byte(d)); err != nil {
-				ll.Warn("Cannot write fifo", "fifo", fifo, "err", err)
+	go func() {
+		timer := time.NewTicker(500 * time.Millisecond)
+		last := time.Now()
+		flushed := true
+		var mu sync.Mutex
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-timer.C:
+				if flushed || time.Since(last) < 499*time.Millisecond {
+					continue
+				}
+				if !mu.TryLock() {
+					continue
+				}
+				fmt.Println("Flushing pipe")
+				if err := fifo.Close(); err != nil {
+					ll.Warn("Error closing fifo", "err", err)
+				}
+				if err := fifo.Open(); err != nil {
+					ll.Warn("Error reopening fifo", "err", err)
+				}
+				flushed = true
 				mu.Unlock()
-				continue
-			}
-			idx++
-			if err := msg.Ack(); err != nil {
-				ll.Warn("Cannot ack message", "msg", msg)
-				mu.Unlock()
-				continue
-			}
-			fmt.Printf("Consumed: %d Pending: %d\n", idx, cons.CachedInfo().NumPending)
+			case msg := <-msgChan:
+				mu.Lock()
+				d := fmt.Sprintf("%s [%v] %s: %s\n", time.Now().Format(time.DateTime), idx, msg.Subject(), msg.Data())
+				if err := fifo.Write([]byte(d)); err != nil {
+					ll.Warn("Cannot write fifo", "fifo", fifo, "err", err)
+					mu.Unlock()
+					continue
+				}
+				idx++
+				if err := msg.Ack(); err != nil {
+					ll.Warn("Cannot ack message", "msg", msg)
+					mu.Unlock()
+					continue
+				}
+				fmt.Printf("Consumed: %d \n", idx)
 
-			if cons.CachedInfo().NumPending == 0 {
-				fmt.Println("Finished")
+				last = time.Now()
+				flushed = false
+				mu.Unlock()
 			}
-			last = time.Now()
-			flushed = false
-			mu.Unlock()
 		}
-	}
+	}()
+	<-ctx.Done()
+	os.Exit(0) //FIXME hackish to exit while fifo.Write is active, 
+	return nil
 }
