@@ -74,6 +74,14 @@ func (b *Bus) Publish(subj string, data []byte) error {
 	return err
 }
 
+func (b *Bus) KV() (jetstream.KeyValue, error) {
+	return b.jetstream.CreateOrUpdateKeyValue(b.ctx, jetstream.KeyValueConfig{
+		Bucket: viper.GetString(cfg.JetstreamKvName),
+		Compression: true,
+		// History: 16,
+	})
+}
+
 func (b *Bus) getStream() (jetstream.Stream, error) {
 	jsCfg := jetstream.StreamConfig{
 		Name:     viper.GetString(cfg.JetstreamName),
