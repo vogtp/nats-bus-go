@@ -3,6 +3,7 @@ module gitlab.its.unibas.ch/ngi/oim-bus-go
 go 1.25.1
 
 require (
+	github.com/manifoldco/promptui v0.9.0
 	github.com/nats-io/nats.go v1.49.0
 	github.com/sethvargo/go-diceware v0.5.0
 	github.com/sethvargo/go-password v0.3.1
@@ -13,6 +14,7 @@ require (
 )
 
 require (
+	github.com/chzyer/readline v0.0.0-20180603132655-2972be24d48e // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.4.0 // indirect

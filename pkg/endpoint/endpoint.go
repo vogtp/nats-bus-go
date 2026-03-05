@@ -42,6 +42,10 @@ func (e Config) String() string {
 	return fmt.Sprintf("%s (Type: %s; File: %s (%o); Timeout: %s; Subjects: %v)", e.Name, e.EndpointType, e.FileName, e.FilePerm, e.Timeout, e.Subjects)
 }
 
+func (e Config) Filter() string {
+	return e.filter
+}
+
 func (e Config) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("name", e.Name),

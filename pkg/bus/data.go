@@ -1,6 +1,6 @@
-package fifo
+package bus
 
-type data struct {
+type Data struct {
 	Now     string
 	Idx     int
 	Subject string

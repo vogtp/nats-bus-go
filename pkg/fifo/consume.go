@@ -69,7 +69,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus) error {
 			case msg := <-msgChan:
 				mu.Lock()
 
-				data := data{
+				data := bus.Data{
 					Idx:     idx,
 					Now:     time.Now().Format(time.DateTime),
 					Subject: msg.Subject(),

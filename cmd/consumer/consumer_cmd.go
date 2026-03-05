@@ -14,6 +14,7 @@ import (
 
 func New() *cobra.Command {
 	consumerCmd.AddCommand(consumerListCmd)
+	consumerCmd.AddCommand(consumerEditCmd)
 	return consumerCmd
 }
 
