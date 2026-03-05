@@ -1,7 +1,6 @@
 package fifo
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -12,7 +11,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func Create(_ context.Context, sl *slog.Logger, path string, mode uint32) (*File, error) {
+func Create(sl *slog.Logger, path string, mode uint32) (*File, error) {
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			if err := syscall.Mkfifo(path, mode); err != nil {
@@ -24,7 +23,7 @@ func Create(_ context.Context, sl *slog.Logger, path string, mode uint32) (*File
 		// }
 	}
 
-	f := &File{sl: sl, path: path, mode: mode}
+	f := &File{sl: sl.With("file.path",path), path: path, mode: mode}
 	if err := f.Open(); err != nil {
 		return nil, err
 	}
