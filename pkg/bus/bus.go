@@ -25,7 +25,7 @@ type Bus struct {
 }
 
 func New(ctx context.Context, sl *slog.Logger) (*Bus, error) {
-	natsURL := nats.DefaultURL
+	natsURL := viper.GetString(cfg.NatsURL)
 	conn, err := nats.Connect(natsURL)
 	if err != nil {
 		return nil, fmt.Errorf("connect to nats: %w", err)
@@ -76,7 +76,7 @@ func (b *Bus) Publish(subj string, data []byte) error {
 
 func (b *Bus) KV() (jetstream.KeyValue, error) {
 	return b.jetstream.CreateOrUpdateKeyValue(b.ctx, jetstream.KeyValueConfig{
-		Bucket: viper.GetString(cfg.JetstreamKvName),
+		Bucket:      viper.GetString(cfg.JetstreamKvName),
 		Compression: true,
 		// History: 16,
 	})

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/nats-io/nats.go"
 	"github.com/spf13/pflag"
 )
 
@@ -20,6 +21,8 @@ const (
 	// LogJson log in json
 	LogJson = "log.json"
 
+	// NatsURL The URL NATS can be accessed
+	NatsURL = "nats.url"
 	// JetstreamName the name of the jetstream
 	JetstreamName = "jetstream.name"
 	// JetstreamName the name of the jetstream key/value store
@@ -40,6 +43,7 @@ func init() {
 	pflag.Bool(LogSource, false, "Log the source line")
 	pflag.Bool(LogJson, false, "Log in json")
 
+	pflag.String(NatsURL, nats.DefaultURL, "The URL NATS can be accessed")
 	pflag.String(JetstreamName, "OIM", "the name of the jetstream")
 	pflag.String(JetstreamKvName, "OIM-config", "the name of the jetstream key/value store")
 	pflag.StringSlice(JetstreamSubjects, []string{"oim.>"}, "Subjects to be stored in jetstream")
