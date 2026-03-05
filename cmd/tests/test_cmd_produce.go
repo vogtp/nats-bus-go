@@ -22,6 +22,7 @@ var produceTestCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		defer b.Close()
 		total := 10000
 		if len(args) > 0 {
 			if i, err := strconv.Atoi(args[0]); err == nil {
