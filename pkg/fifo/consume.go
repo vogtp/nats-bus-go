@@ -19,7 +19,6 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 		return fmt.Errorf("create bus consumer: %w", err)
 	}
 	ll.Info("Subscribe to bus")
-	idx := 0
 
 	msgChan := make(chan jetstream.Msg, 1)
 	consCtx, err := cons.Consume(func(msg jetstream.Msg) {
@@ -33,6 +32,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 	fmt.Printf("Consumer started, starting writer\n")
 	go func() {
 		timer := time.NewTicker(f.flushTimeout - 10*time.Millisecond)
+		idx := 0
 		last := time.Now()
 		flushed := true
 		var mu sync.Mutex
@@ -47,7 +47,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 				if !mu.TryLock() {
 					continue
 				}
-				fmt.Println("Flushing pipe")
+				ll.Info("Flushing pipe", "bus.cnt_written",idx)
 				if err := f.Close(); err != nil {
 					ll.Warn("Error closing fifo", "err", err)
 				}
