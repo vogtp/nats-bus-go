@@ -11,7 +11,7 @@ import (
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
 )
 
-var testFifoCmd = &cobra.Command{
+var fifoTestCmd = &cobra.Command{
 	Use:           "fifo <name> <subject>",
 	Short:         "OIM Bus System",
 	Aliases:       []string{"f"},
@@ -31,7 +31,7 @@ var testFifoCmd = &cobra.Command{
 		go func() {
 			//FIXME hackish to exit while fifo.Write is active....
 			<-ctx.Done()
-			os.Exit(0) 
+			os.Exit(0)
 		}()
 		return fifoWrite(ctx, name, subj)
 	},
@@ -39,7 +39,7 @@ var testFifoCmd = &cobra.Command{
 
 func fifoWrite(ctx context.Context, name string, subj string) error {
 	ll := logger.New()
-	tmpl:=`{ "time":"{{.Now}}", "id":{{.Idx}}, "subject":"{{.Subject}}", "data": {{.Data}} }
+	tmpl := `{ "time":"{{.Now}}", "id":{{.Idx}}, "subject":"{{.Subject}}", "data": {{.Data}} }
 	`
 	fifo, err := fifo.Create(ll, name, 0666, tmpl)
 	if err != nil {

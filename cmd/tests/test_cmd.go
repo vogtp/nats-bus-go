@@ -6,8 +6,8 @@ import (
 )
 
 func New() *cobra.Command {
-	testCmd.AddCommand(testFifoCmd)
-	testCmd.AddCommand(produceCmd)
+	testCmd.AddCommand(fifoTestCmd)
+	testCmd.AddCommand(produceTestCmd)
 	return testCmd
 }
 

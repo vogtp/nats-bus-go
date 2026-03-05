@@ -11,7 +11,7 @@ import (
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
 )
 
-var produceCmd = &cobra.Command{
+var produceTestCmd = &cobra.Command{
 	Use:     "produce <number>",
 	Short:   "Produce test data",
 	Aliases: []string{"p", "prod"},
