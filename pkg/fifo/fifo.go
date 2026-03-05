@@ -13,21 +13,11 @@ import (
 )
 
 func Create(sl *slog.Logger, path string, mode uint32) (*File, error) {
-	if _, err := os.Stat(path); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			if err := syscall.Mkfifo(path, mode); err != nil {
-				return nil, fmt.Errorf("create fifo: %w", err)
-			}
-		}
-		// if err := os.Remove(path); err != nil {
-		// 	return nil, fmt.Errorf("remove %s: %w", path, err)
-		// }
-	}
 
 	f := &File{
-		sl:   sl.With("file.path", path),
-		path: path,
-		mode: mode,
+		sl:           sl.With("file.path", path),
+		path:         path,
+		mode:         mode,
 		flushTimeout: 500 * time.Millisecond,
 	}
 	if err := f.Open(); err != nil {
