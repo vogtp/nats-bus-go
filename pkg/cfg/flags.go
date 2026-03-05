@@ -19,6 +19,11 @@ const (
 	LogSource = "log.source"
 	// LogJson log in json
 	LogJson = "log.json"
+
+	// JetstreamName the name of the jetstream
+	JetstreamName     = "jetstream.name"
+	// JetstreamSubjects Subjects to be stored in jetstream
+	JetstreamSubjects = "jetstream.subjects"
 )
 
 var (
@@ -33,4 +38,6 @@ func init() {
 	pflag.Bool(LogSource, false, "Log the source line")
 	pflag.Bool(LogJson, false, "Log in json")
 
+	pflag.String(JetstreamName,"OIM","the name of the jetstream")
+	pflag.StringSlice(JetstreamSubjects,[]string{"oim.>"},"Subjects to be stored in jetstream")
 }

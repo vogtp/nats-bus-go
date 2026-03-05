@@ -8,6 +8,8 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/spf13/viper"
+	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/cfg"
 )
 
 var (
@@ -74,9 +76,9 @@ func (b *Bus) Publish(subj string, data []byte) error {
 
 func (b *Bus) getStream() (jetstream.Stream, error) {
 	jsCfg := jetstream.StreamConfig{
-		Name:     "OIM-Test",
-		Subjects: []string{"oim.>"},
-		Storage:  jetstream.MemoryStorage, //FIXME memory storage only for testing
+		Name:     viper.GetString(cfg.JetstreamName),
+		Subjects: viper.GetStringSlice(cfg.JetstreamSubjects),
+		// Storage:  jetstream.MemoryStorage, //FIXME memory storage only for testing
 	}
 	s, err := b.jetstream.CreateOrUpdateStream(b.ctx, jsCfg)
 	if err != nil {
