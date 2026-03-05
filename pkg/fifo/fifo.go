@@ -7,6 +7,7 @@ import (
 	"os"
 	"sync"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -23,7 +24,12 @@ func Create(sl *slog.Logger, path string, mode uint32) (*File, error) {
 		// }
 	}
 
-	f := &File{sl: sl.With("file.path",path), path: path, mode: mode}
+	f := &File{
+		sl:   sl.With("file.path", path),
+		path: path,
+		mode: mode,
+		flushTimeout: 500 * time.Millisecond,
+	}
 	if err := f.Open(); err != nil {
 		return nil, err
 	}
@@ -36,7 +42,8 @@ type File struct {
 	path string
 	mode uint32
 
-	fd int
+	fd           int
+	flushTimeout time.Duration
 
 	mu sync.Mutex
 }

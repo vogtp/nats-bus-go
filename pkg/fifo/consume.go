@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -31,7 +32,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 	//defer consCtx.Stop()
 	fmt.Printf("Consumer started, starting writer\n")
 	go func() {
-		timer := time.NewTicker(500 * time.Millisecond)
+		timer := time.NewTicker(f.flushTimeout - 10*time.Millisecond)
 		last := time.Now()
 		flushed := true
 		var mu sync.Mutex
@@ -40,7 +41,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 			case <-ctx.Done():
 				return
 			case <-timer.C:
-				if flushed || time.Since(last) < 499*time.Millisecond {
+				if flushed || time.Since(last) < f.flushTimeout {
 					continue
 				}
 				if !mu.TryLock() {
@@ -54,6 +55,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 					ll.Warn("Error reopening fifo", "err", err)
 				}
 				flushed = true
+				idx = 0
 				mu.Unlock()
 			case msg := <-msgChan:
 				mu.Lock()
@@ -83,7 +85,11 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 					mu.Unlock()
 					continue
 				}
-				fmt.Printf("Consumed: %d \n", idx)
+				pl := ll
+				if ll.Enabled(ctx, slog.LevelDebug) {
+					pl = ll.With("bus.msg", msg)
+				}
+				pl.Info("Consumed message", "idx", idx)
 
 				last = time.Now()
 				flushed = false
