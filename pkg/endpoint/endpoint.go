@@ -23,7 +23,7 @@ var (
 	SubjectsConfigKey       = "subjects"
 )
 
-type Endpoint struct {
+type Config struct {
 	ctx    context.Context
 	sl     *slog.Logger
 	kv     jetstream.KeyValue
@@ -38,11 +38,24 @@ type Endpoint struct {
 	Subjects     []string
 }
 
-func (e Endpoint) String() string {
-	return fmt.Sprintf("%s (Type: %s; File: %s; Timeout: %s; Subjects: %v)", e.Name, e.EndpointType, e.FileName, e.Timeout, e.Subjects)
+func (e Config) String() string {
+	return fmt.Sprintf("%s (Type: %s; File: %s (%o); Timeout: %s; Subjects: %v)", e.Name, e.EndpointType, e.FileName, e.FilePerm, e.Timeout, e.Subjects)
 }
 
-func (e *Endpoint) start() error {
+func (e Config) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("name", e.Name),
+		slog.String("type", e.EndpointType),
+		slog.Group("file",
+			slog.String("name", e.FileName),
+			slog.String("permission", fmt.Sprintf("%o", e.FilePerm)),
+		),
+		slog.Any("subjects", e.Subjects),
+		slog.Duration("timeout", e.Timeout),
+	)
+}
+
+func (e *Config) start() error {
 	w, err := e.kv.Watch(e.ctx, e.filter)
 	if err != nil {
 		return err
@@ -64,7 +77,7 @@ func (e *Endpoint) start() error {
 	return nil
 }
 
-func (e *Endpoint) parseConfigKey(v jetstream.KeyValueEntry) {
+func (e *Config) parseConfigKey(v jetstream.KeyValueEntry) {
 	//fmt.Printf("%v: %s (%s)\n", v.Key(), v.Value(), v.Created().Format(time.DateTime))
 	if strings.HasSuffix(v.Key(), NameConfigKey) {
 		e.Name = string(v.Value())
@@ -90,9 +103,10 @@ func (e *Endpoint) parseConfigKey(v jetstream.KeyValueEntry) {
 			e.Subjects[i] = strings.TrimSpace(s)
 		}
 	} else if strings.HasSuffix(v.Key(), FilePermissionConfigKey) {
-		p, err := strconv.Atoi(string(v.Value()))
+		s := string(v.Value())
+		p, err := strconv.ParseInt(s, 8, 0)
 		if err != nil {
-			e.sl.Warn("Cannot parse file permisson", "value", string(v.Value()), "err", err)
+			e.sl.Warn("Cannot parse file permisson", "value", s, "err", err)
 			p = 0666
 		}
 		e.FilePerm = uint32(p)

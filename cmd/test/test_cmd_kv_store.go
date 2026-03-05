@@ -157,7 +157,7 @@ var kvWatchStoreTestCmd = &cobra.Command{
 				// Watch will send a nil entry when it has received all initial values.
 				continue
 			}
-			fmt.Printf("%v: %s (%s)\n", v.Key(), v.Value(), v.Created().Format(time.DateTime))
+			fmt.Printf("%v: %q (%s)\n", v.Key(), v.Value(), v.Created().Format(time.DateTime))
 		}
 
 		return nil
@@ -193,7 +193,7 @@ var kvAddTestdataStoreTestCmd = &cobra.Command{
 		}
 
 		tmpl := `{ "time":"{{.Now}}", "id":{{.Idx}}, "subject":"{{.Subject}}", "data": {{.Data}} }
-	`
+`
 
 		fmt.Printf("Generating testdata for %s\n", hostname)
 		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.name", endpoint.BaseConfigKey, hostname, name), name)

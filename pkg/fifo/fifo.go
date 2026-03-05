@@ -8,72 +8,62 @@ import (
 	"sync"
 	"syscall"
 	"text/template"
-	"time"
 
+	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
 	"golang.org/x/sys/unix"
 )
 
-func Create(sl *slog.Logger, path string, mode uint32, tmplStr string) (*File, error) {
-	tmpl,err:=template.New(path).Parse(tmplStr)
-	if err != nil {
-		return nil, err
-	}
+func Create(sl *slog.Logger, epCfg endpoint.Config) (*File, error) {
 	f := &File{
-		sl:           sl.With("file.path", path),
-		path:         path,
-		mode:         mode,
-		tmpl: tmpl,
-		flushTimeout: 500 * time.Millisecond,
+		sl:  sl.With("file.path", epCfg.FileName),
+		cfg: epCfg,
 	}
-	if err := f.Open(); err != nil {
+	_, err := f.tmpl()
+	if err != nil {
 		return nil, err
 	}
 	return f, nil
 }
 
 type File struct {
-	sl *slog.Logger
+	sl  *slog.Logger
+	cfg endpoint.Config
+	fd  int
+	mu  sync.Mutex
 
-	path string
-	mode uint32
-
-	fd           int
-	flushTimeout time.Duration
-	tmpl         *template.Template
-
-	mu sync.Mutex
+	oldFormat  string
+	cachedTmpl *template.Template
 }
 
 func (f *File) Open() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fd > 0 {
-		f.log("Not open fd==%d\n", f.fd)
 		return nil
 	}
 
 	if err := f.Remove(); err != nil {
 		return err
 	}
-	if err := syscall.Mkfifo(f.path, f.mode); err != nil {
+	if err := syscall.Mkfifo(f.cfg.FileName, f.cfg.FilePerm); err != nil {
 		return fmt.Errorf("create fifo: %w", err)
 	}
-	f.log("Opening %q (%d)\n", f.path, f.fd)
-	fd, err := unix.Open(f.path, unix.O_WRONLY, f.mode)
+	f.sl.Debug("Opening fifo", "file.name", f.cfg.FileName)
+	fd, err := unix.Open(f.cfg.FileName, unix.O_WRONLY, f.cfg.FilePerm)
 	if err != nil {
-		return fmt.Errorf("create %s: %w", f.path, err)
+		return fmt.Errorf("create %s: %w", f.cfg.FileName, err)
 	}
 	f.fd = fd
-	f.log("Opened %q (%d)\n", f.path, f.fd)
+	f.sl.Debug("Opened fifo", "file.name", f.cfg.FileName)
 	return nil
 }
 
 func (f *File) Remove() error {
-	if err := os.Remove(f.path); err != nil {
+	if err := os.Remove(f.cfg.FileName); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
-		return fmt.Errorf("remove %q: %w", f.path, err)
+		return fmt.Errorf("remove %q: %w", f.cfg.FileName, err)
 	}
 	return nil
 }
@@ -82,7 +72,7 @@ func (f *File) Close() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fd < 1 {
-		f.log("Not close fd==%d\n", f.fd)
+		f.sl.Debug("Not closing", "fd", f.fd)
 		return nil
 	}
 	if err := unix.Close(f.fd); err != nil {
@@ -91,24 +81,18 @@ func (f *File) Close() error {
 	if err := f.Remove(); err != nil {
 		return err
 	}
-	f.log("Closed %q (%d)\n", f.path, f.fd)
 	f.fd = 0
 	return nil
 }
 
 func (f *File) String() string {
-	return f.path
-}
-
-func (f *File) log(format string, a ...any) {
-	f.sl.Debug(fmt.Sprintf(format, a))
+	return f.cfg.FileName
 }
 
 func (f *File) Write(b []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fd < 1 {
-		f.log("Write open fd==%d\n", f.fd)
 		if err := f.Open(); err != nil {
 			return err
 		}
@@ -116,7 +100,7 @@ func (f *File) Write(b []byte) error {
 	// this blocks until a read call happens
 	cnt, err := unix.Write(f.fd, b)
 	if err != nil {
-		return fmt.Errorf("writing %q (%d): %w", f.path, f.fd, err)
+		return fmt.Errorf("writing %q (%d): %w", f.cfg.FileName, f.fd, err)
 	}
 	if cnt != len(b) {
 		return fmt.Errorf("no enough written! should %d have %d", len(b), cnt)

@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
+	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/fifo"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
 )
@@ -41,7 +43,15 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 	ll := logger.New()
 	tmpl := `{ "time":"{{.Now}}", "id":{{.Idx}}, "subject":"{{.Subject}}", "data": {{.Data}} }
 	`
-	fifo, err := fifo.Create(ll, name, 0666, tmpl)
+	epCfg := endpoint.Config{
+		Name:     name,
+		FileName: name,
+		FilePerm: 0666,
+		Format:   tmpl,
+		Timeout:  500 * time.Millisecond,
+		Subjects: []string{subj},
+	}
+	fifo, err := fifo.Create(ll, epCfg)
 	if err != nil {
 		return fmt.Errorf("create fifo: %w", err)
 	}
@@ -52,7 +62,7 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 		return err
 	}
 
-	if err := fifo.Consume(ctx, b, subj); err != nil {
+	if err := fifo.Consume(ctx, b); err != nil {
 		return err
 	}
 	<-ctx.Done()

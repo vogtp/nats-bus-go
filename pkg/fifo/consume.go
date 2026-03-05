@@ -6,32 +6,41 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"text/template"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
 )
 
-func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
-	ll := f.sl.With("bus.subject", subj)
-	cons, err := b.GetConsumer(f.path, []string{subj})
+func (f *File) Consume(ctx context.Context, b *bus.Bus) error {
+	ll := f.sl.With("bus.subject", f.cfg.Subjects)
+	cons, err := b.GetConsumer(f.cfg.Name, f.cfg.Subjects)
 	if err != nil {
 		return fmt.Errorf("create bus consumer: %w", err)
 	}
 	ll.Info("Subscribe to bus")
 
 	msgChan := make(chan jetstream.Msg, 1)
-	consCtx, err := cons.Consume(func(msg jetstream.Msg) {
-		msgChan <- msg
-	})
+	errChan := make(chan error)
+	go func() {
+		_, err := cons.Consume(func(msg jetstream.Msg) {
+			msgChan <- msg
+		})
+		errChan <- err
+	}()
+	err = <-errChan
 	if err != nil {
 		return fmt.Errorf("consuming bus: %w", err)
 	}
-	_ = consCtx
+	// _ = consCtx
 	//defer consCtx.Stop()
-	fmt.Printf("Consumer started, starting writer\n")
 	go func() {
-		timer := time.NewTicker(f.flushTimeout - 10*time.Millisecond)
+		if err := f.Open(); err != nil {
+			ll.Warn("Error reopening fifo", "err", err)
+		}
+		f.sl.Info("Starting flush timeout ticker", "timeout", f.cfg.Timeout)
+		timer := time.NewTicker(f.cfg.Timeout - 10*time.Millisecond)
 		idx := 0
 		last := time.Now()
 		flushed := true
@@ -41,13 +50,13 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 			case <-ctx.Done():
 				return
 			case <-timer.C:
-				if flushed || time.Since(last) < f.flushTimeout {
+				if flushed || time.Since(last) < f.cfg.Timeout {
 					continue
 				}
 				if !mu.TryLock() {
 					continue
 				}
-				ll.Info("Flushing pipe", "bus.cnt_written",idx)
+				ll.Info("Flushing pipe", "bus.cnt_written", idx)
 				if err := f.Close(); err != nil {
 					ll.Warn("Error closing fifo", "err", err)
 				}
@@ -67,7 +76,13 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 					Data:    string(msg.Data()),
 				}
 				var buf bytes.Buffer
-				if err := f.tmpl.Execute(&buf, data); err != nil {
+				tmpl, err := f.tmpl()
+				if err != nil {
+					ll.Warn("Parse template", "err", err)
+					msg.Nak()
+					continue
+				}
+				if err := tmpl.Execute(&buf, data); err != nil {
 					ll.Warn("Execute template", "err", err)
 					msg.Nak()
 					continue
@@ -88,7 +103,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 				if ll.Enabled(ctx, slog.LevelDebug) {
 					pl = ll.With("bus.msg", msg)
 				}
-				pl.Info("Consumed message", "idx", idx)
+				pl.Debug("Consumed message", "idx", idx)
 
 				idx++
 				last = time.Now()
@@ -98,4 +113,17 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 		}
 	}()
 	return nil
+}
+
+func (f *File) tmpl() (*template.Template, error) {
+	if f.cachedTmpl != nil && f.oldFormat == f.cfg.Format {
+		return f.cachedTmpl, nil
+	}
+	tmpl, err := template.New(f.cfg.Name).Parse(f.cfg.Format)
+	if err != nil {
+		return nil, err
+	}
+	f.cachedTmpl = tmpl
+	f.oldFormat = f.cfg.Format
+	return f.cachedTmpl, nil
 }
