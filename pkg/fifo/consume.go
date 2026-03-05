@@ -78,7 +78,6 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 					mu.Unlock()
 					continue
 				}
-				idx++
 				if err := msg.Ack(); err != nil {
 					ll.Warn("Cannot ack message", "msg", msg)
 					msg.Nak()
@@ -91,6 +90,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 				}
 				pl.Info("Consumed message", "idx", idx)
 
+				idx++
 				last = time.Now()
 				flushed = false
 				mu.Unlock()
