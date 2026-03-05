@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
+	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
 )
 
@@ -57,7 +58,7 @@ var kvLsStoreTestCmd = &cobra.Command{
 	},
 }
 var kvAddStoreTestCmd = &cobra.Command{
-	Use:           "add key value",
+	Use:           "add <key> <value>",
 	Aliases:       []string{"a", "s"},
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -84,7 +85,7 @@ var kvAddStoreTestCmd = &cobra.Command{
 }
 
 var kvGetStoreTestCmd = &cobra.Command{
-	Use:           "get key",
+	Use:           "get <key>",
 	Aliases:       []string{"g"},
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -103,6 +104,7 @@ var kvGetStoreTestCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+
 		v, err := kv.Get(ctx, args[0])
 		if err != nil {
 			return err
@@ -122,7 +124,7 @@ var kvGetStoreTestCmd = &cobra.Command{
 }
 
 var kvWatchStoreTestCmd = &cobra.Command{
-	Use:           "watch key",
+	Use:           "watch <key>",
 	Aliases:       []string{"w"},
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -163,7 +165,7 @@ var kvWatchStoreTestCmd = &cobra.Command{
 }
 
 var kvAddTestdataStoreTestCmd = &cobra.Command{
-	Use:           "testdata",
+	Use:           "testdata [name]",
 	Aliases:       []string{"t", "td"},
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -171,6 +173,12 @@ var kvAddTestdataStoreTestCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+
+		name := "default"
+		if len(args) > 0 {
+			name = args[0]
+		}
+
 		ctx := cmd.Context()
 		sl := logger.New()
 		b, err := bus.New(ctx, sl)
@@ -183,14 +191,18 @@ var kvAddTestdataStoreTestCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Generating testdata for %s\n", hostname)
-		if _, err := kv.PutString(ctx, fmt.Sprintf("oim.config.%s.file", hostname), "fifo"); err != nil {
-			return err
-		}
+
 		tmpl := `{ "time":"{{.Now}}", "id":{{.Idx}}, "subject":"{{.Subject}}", "data": {{.Data}} }
 	`
-		kv.PutString(ctx, fmt.Sprintf("oim.config.%s.format", hostname), tmpl)
-		kv.PutString(ctx, fmt.Sprintf("oim.config.%s.timeout", hostname), "500ms")
+
+		fmt.Printf("Generating testdata for %s\n", hostname)
+		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.name", endpoint.BaseConfigKey, hostname, name), name)
+		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.type", endpoint.BaseConfigKey, hostname, name), "fifo")
+		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.fileName", endpoint.BaseConfigKey, hostname, name), fmt.Sprintf("%s.fifo", name))
+		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.filePermission", endpoint.BaseConfigKey, hostname, name), "0666")
+		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.format", endpoint.BaseConfigKey, hostname, name), tmpl)
+		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.timeout", endpoint.BaseConfigKey, hostname, name), "500ms")
+		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.subjects", endpoint.BaseConfigKey, hostname, name), "oim.>")
 		// kv.PutString(ctx, fmt.Sprintf("oim.config.%s.", hostname), "")
 		return nil
 	},

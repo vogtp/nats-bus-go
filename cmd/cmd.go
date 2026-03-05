@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"github.com/spf13/cobra"
+	"gitlab.its.unibas.ch/ngi/oim-bus-go/cmd/consumer"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/cmd/test"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/cfg"
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
@@ -9,11 +10,12 @@ import (
 
 // New creates a cobra
 func New() *cobra.Command {
-
 	cfg.Parse()
 	logger.New()
 
 	rootCmd.AddCommand(test.New())
+
+	rootCmd.AddCommand(consumer.New())
 
 	return rootCmd
 }

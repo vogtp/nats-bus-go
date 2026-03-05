@@ -23,6 +23,10 @@ const (
 
 	// NatsURL The URL NATS can be accessed
 	NatsURL = "nats.url"
+
+	// NatsStreamTimeout Timeout after which a bulk send is considered completed
+	NatsStreamTimeout = "nats.stream.timeout"
+
 	// JetstreamName the name of the jetstream
 	JetstreamName = "jetstream.name"
 	// JetstreamName the name of the jetstream key/value store
@@ -44,6 +48,7 @@ func init() {
 	pflag.Bool(LogJson, false, "Log in json")
 
 	pflag.String(NatsURL, nats.DefaultURL, "The URL NATS can be accessed")
+	pflag.Duration(NatsStreamTimeout, time.Minute, "Timeout after which a bulk send is considered completed")
 	pflag.String(JetstreamName, "OIM", "the name of the jetstream")
 	pflag.String(JetstreamKvName, "OIM-config", "the name of the jetstream key/value store")
 	pflag.StringSlice(JetstreamSubjects, []string{"oim.>"}, "Subjects to be stored in jetstream")
