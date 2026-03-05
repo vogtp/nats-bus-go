@@ -67,7 +67,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus, subj string) error {
 					Data:    string(msg.Data()),
 				}
 				var buf bytes.Buffer
-				if err := tmpl.Execute(&buf, data); err != nil {
+				if err := f.tmpl.Execute(&buf, data); err != nil {
 					ll.Warn("Execute template", "err", err)
 					msg.Nak()
 					continue

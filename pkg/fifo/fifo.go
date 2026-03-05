@@ -7,17 +7,22 @@ import (
 	"os"
 	"sync"
 	"syscall"
+	"text/template"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
 
-func Create(sl *slog.Logger, path string, mode uint32) (*File, error) {
-
+func Create(sl *slog.Logger, path string, mode uint32, tmplStr string) (*File, error) {
+	tmpl,err:=template.New(path).Parse(tmplStr)
+	if err != nil {
+		return nil, err
+	}
 	f := &File{
 		sl:           sl.With("file.path", path),
 		path:         path,
 		mode:         mode,
+		tmpl: tmpl,
 		flushTimeout: 500 * time.Millisecond,
 	}
 	if err := f.Open(); err != nil {
@@ -34,6 +39,7 @@ type File struct {
 
 	fd           int
 	flushTimeout time.Duration
+	tmpl         *template.Template
 
 	mu sync.Mutex
 }

@@ -39,7 +39,9 @@ var testFifoCmd = &cobra.Command{
 
 func fifoWrite(ctx context.Context, name string, subj string) error {
 	ll := logger.New()
-	fifo, err := fifo.Create(ll, name, 0666)
+	tmpl:=`{ "time":"{{.Now}}", "id":{{.Idx}}, "subject":"{{.Subject}}", "data": {{.Data}} }
+	`
+	fifo, err := fifo.Create(ll, name, 0666, tmpl)
 	if err != nil {
 		return fmt.Errorf("create fifo: %w", err)
 	}
