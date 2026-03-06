@@ -75,7 +75,7 @@ func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandl
 		var err error
 		f.consCtx, err = f.cons.Consume(func(msg jetstream.Msg) {
 			f.msgChan <- msg
-			f.sl.Info("Got message")
+			f.sl.Debug("Got message")
 			f.timer.Reset(f.epCfg.Timeout)
 			last = time.Now()
 		})
@@ -118,7 +118,7 @@ func (f *EndpointInode) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse
 	}
 	out.Mtime = uint64(time.Now().Unix())
 	if ci, err := f.cons.Info(ctx); err == nil {
-		out.Attr.Size = ci.NumPending
+		out.Attr.Size = ci.NumPending * 1000
 	}
 
 	// out.Attr.Size = uint64(len(f.Data))
