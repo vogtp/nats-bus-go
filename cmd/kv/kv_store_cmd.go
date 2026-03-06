@@ -102,13 +102,27 @@ var kvGetStoreCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-
-		v, err := kv.Get(ctx, args[0])
+		w, err := kv.Watch(ctx, args[0])
 		if err != nil {
 			return err
 		}
+		defer w.Stop()
 
-		fmt.Printf("%v: %s (%s)\n", v.Key(), v.Value(), v.Created().Format(time.DateTime))
+		for v := range w.Updates() {
+
+			if v == nil {
+				// Watcher will send the latest value for each key and all future updates.
+				// Watch will send a nil entry when it has received all initial values.
+				return nil
+			}
+			fmt.Printf("%v: %q (%s)\n", v.Key(), v.Value(), v.Created().Format(time.DateTime))
+		}
+		// v, err := kv.Get(ctx, args[0])
+		// if err != nil {
+		// 	return err
+		// }
+
+		// fmt.Printf("%v: %s (%s)\n", v.Key(), v.Value(), v.Created().Format(time.DateTime))
 		// for r := range v.Revision() {
 		// 	rv, err := kv.GetRevision(ctx, args[0], r)
 		// 	if err != nil {
