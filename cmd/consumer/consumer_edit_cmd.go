@@ -88,7 +88,7 @@ func (c configDisp) String() string {
 	if len(c.val) < 1 {
 		return c.key
 	}
-	return fmt.Sprintf("%s: %.60s", c.key, c.val)
+	return fmt.Sprintf("%s: %.60q", c.key, c.val)
 }
 
 func chooseConfig(ctx context.Context, kv jetstream.KeyValue, filter string) error {
@@ -147,7 +147,7 @@ func editConfig(ctx context.Context, kv jetstream.KeyValue, key, val string) err
 		}
 	} else if strings.HasSuffix(key, endpoint.FormatConfigKey) {
 		//print the current version first
-		fmt.Println(val)
+		promptVal.Label = fmt.Sprintf("%s:  %s", key, val)
 		var buf bytes.Buffer
 		promptVal.Validate = func(s string) error {
 			tmpl, err := template.New("editor").Parse(s)
@@ -162,9 +162,6 @@ func editConfig(ctx context.Context, kv jetstream.KeyValue, key, val string) err
 	newVal, err := promptVal.Run()
 	if err != nil {
 		return err
-	}
-	if strings.HasSuffix(key, endpoint.FormatConfigKey) && !strings.HasSuffix(newVal, "\n") {
-		newVal = fmt.Sprintf("%s\n", newVal)
 	}
 	if _, err := kv.PutString(ctx, key, newVal); err != nil {
 		return err
