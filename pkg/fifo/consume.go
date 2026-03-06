@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"text/template"
 	"time"
@@ -118,6 +119,9 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus) error {
 func (f *File) tmpl() (*template.Template, error) {
 	if f.cachedTmpl != nil && f.oldFormat == f.cfg.Format {
 		return f.cachedTmpl, nil
+	}
+	if !strings.HasSuffix(f.cfg.Format, "\n") {
+		f.cfg.Format = fmt.Sprintf("%s\n", f.cfg.Format)
 	}
 	tmpl, err := template.New(f.cfg.Name).Parse(f.cfg.Format)
 	if err != nil {
