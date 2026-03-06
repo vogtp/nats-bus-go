@@ -5,10 +5,9 @@ import (
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/cfg"
 )
 
-func New() *cobra.Command {
+func Get() *cobra.Command {
 	testCmd.AddCommand(fifoTestCmd)
 	testCmd.AddCommand(produceTestCmd)
-	testCmd.AddCommand(fuseTestCmd)
 	testCmd.AddCommand(getKvStoreTestCmd())
 	return testCmd
 }

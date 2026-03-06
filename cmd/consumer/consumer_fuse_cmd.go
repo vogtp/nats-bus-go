@@ -1,4 +1,4 @@
-package test
+package consumer
 
 import (
 	"os"
@@ -10,12 +10,11 @@ import (
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
 )
 
-var fuseTestCmd = &cobra.Command{
-	Use:           "fuse <mount_point>",
-	Aliases:       []string{"mount"},
-	SilenceErrors: false,
-	SilenceUsage:  false,
-	RunE:          fuseMain,
+var consumerFuseCmd = &cobra.Command{
+	Use:     "fuse <mount_point>",
+	Short:   "OIM Bus FUSE System Consumer Endpoint",
+	Aliases: []string{"mount"},
+	RunE:    fuseMain,
 }
 
 func fuseMain(cmd *cobra.Command, args []string) error {

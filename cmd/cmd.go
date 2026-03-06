@@ -13,9 +13,8 @@ func New() *cobra.Command {
 	cfg.Parse()
 	logger.New()
 
-	rootCmd.AddCommand(test.New())
-
-	rootCmd.AddCommand(consumer.New())
+	rootCmd.AddCommand(test.Get())
+	rootCmd.AddCommand(consumer.Get())
 
 	return rootCmd
 }
