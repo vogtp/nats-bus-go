@@ -14,7 +14,7 @@ import (
 
 var consumerFifoCmd = &cobra.Command{
 	Use:     "fifo",
-	Short:   "OIM Bus FIFO System Consumer Endpoint",
+	Short:   "FIFO OIM Bus System Consumer Endpoint",
 	Aliases: []string{"pipe"},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		hostname, err := os.Hostname()

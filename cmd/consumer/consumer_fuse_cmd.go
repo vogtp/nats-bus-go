@@ -12,7 +12,8 @@ import (
 
 var consumerFuseCmd = &cobra.Command{
 	Use:     "fuse <mount_point>",
-	Short:   "OIM Bus FUSE System Consumer Endpoint",
+	Short:   "FUSE OIM Bus System Consumer Endpoint",
+	Long:    `Filesize is the number of pending records times 1000`,
 	Aliases: []string{"mount"},
 	RunE:    fuseMain,
 }
