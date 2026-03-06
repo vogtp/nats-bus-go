@@ -40,18 +40,8 @@ type EndpointInode struct {
 
 var _ = (fs.NodeOpener)((*EndpointInode)(nil))
 var _ = (fs.NodeReader)((*EndpointInode)(nil))
-
-// var _ = (fs.NodeWriter)((*EndpointInode)(nil))
-// var _ = (fs.NodeSetattrer)((*EndpointInode)(nil))
 var _ = (fs.NodeFlusher)((*EndpointInode)(nil))
-// var _ = (fs.NodeAllocater)((*EndpointInode)(nil))
 var _ = (fs.NodeGetattrer)((*EndpointInode)(nil))
-
-// func (f *EndpointInode) Allocate(ctx context.Context, fh fs.FileHandle, off uint64, size uint64, mode uint32) syscall.Errno {
-// 	f.sl.Info("Allocate")
-
-// 	return 0
-// }
 
 func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandle, fuseFlags uint32, errno syscall.Errno) {
 	f.mu.Lock()
@@ -105,32 +95,19 @@ func (f *EndpointInode) Flush(ctx context.Context, fh fs.FileHandle) syscall.Err
 	return 0
 }
 
-// func (f *EndpointInode) Write(ctx context.Context, fh fs.FileHandle, data []byte, off int64) (uint32, syscall.Errno) {
-// 	f.SL.Info("Write")
-// 	return 0, fs.OK
-// }
-
 func (f *EndpointInode) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse.AttrOut) syscall.Errno {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out.Attr = fuse.Attr{
-		Mode: f.epCfg.FilePerm,
+		Mode:  f.epCfg.FilePerm,
+	//	Owner: fuse.Owner{Uid: 1000, Gid: 1000},  FIXME set owner?
 	}
 	out.Mtime = uint64(time.Now().Unix())
 	if ci, err := f.cons.Info(ctx); err == nil {
 		out.Attr.Size = ci.NumPending * 1000
 	}
-
-	// out.Attr.Size = uint64(len(f.Data))
 	return fs.OK
 }
-
-// func (f *EndpointInode) Setattr(ctx context.Context, fh fs.FileHandle, in *fuse.SetAttrIn, out *fuse.AttrOut) syscall.Errno {
-// 	f.mu.Lock()
-// 	defer f.mu.Unlock()
-// 	out.Attr = f.Attr
-// 	return fs.OK
-// }
 
 func (f *EndpointInode) Read(ctx context.Context, fh fs.FileHandle, dest []byte, off int64) (fuse.ReadResult, syscall.Errno) {
 	f.mu.Lock()
@@ -193,3 +170,27 @@ func (f *EndpointInode) tmpl() (*template.Template, error) {
 	return f.cachedTmpl, nil
 
 }
+
+// var _ = (fs.NodeAllocater)((*EndpointInode)(nil))
+
+// func (f *EndpointInode) Allocate(ctx context.Context, fh fs.FileHandle, off uint64, size uint64, mode uint32) syscall.Errno {
+// 	f.sl.Info("Allocate")
+
+// 	return 0
+// }
+
+// var _ = (fs.NodeWriter)((*EndpointInode)(nil))
+
+// func (f *EndpointInode) Write(ctx context.Context, fh fs.FileHandle, data []byte, off int64) (uint32, syscall.Errno) {
+// 	f.SL.Info("Write")
+// 	return 0, fs.OK
+// }
+
+// var _ = (fs.NodeSetattrer)((*EndpointInode)(nil))
+
+// func (f *EndpointInode) Setattr(ctx context.Context, fh fs.FileHandle, in *fuse.SetAttrIn, out *fuse.AttrOut) syscall.Errno {
+// 	f.mu.Lock()
+// 	defer f.mu.Unlock()
+// 	out.Attr = f.Attr
+// 	return fs.OK
+// }
