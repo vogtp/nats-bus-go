@@ -8,6 +8,7 @@ import (
 func New() *cobra.Command {
 	testCmd.AddCommand(fifoTestCmd)
 	testCmd.AddCommand(produceTestCmd)
+	testCmd.AddCommand(fuseTestCmd)
 	testCmd.AddCommand(getKvStoreTestCmd())
 	return testCmd
 }

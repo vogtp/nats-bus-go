@@ -3,6 +3,7 @@ module gitlab.its.unibas.ch/ngi/oim-bus-go
 go 1.25.1
 
 require (
+	github.com/hanwen/go-fuse/v2 v2.9.0
 	github.com/manifoldco/promptui v0.9.0
 	github.com/nats-io/nats.go v1.49.0
 	github.com/sethvargo/go-diceware v0.5.0
