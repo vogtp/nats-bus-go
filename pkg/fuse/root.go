@@ -19,22 +19,20 @@ type EndpointRoot struct {
 }
 
 func (r *EndpointRoot) OnAdd(ctx context.Context) {
-	for _, epCfg := range r.epCfgs {
+	for i, epCfg := range r.epCfgs {
 		// fs.MemRegularFile
 		node := &EndpointInode{
 			bus:   r.bus,
 			sl:    r.sl,
 			epCfg: epCfg,
-			Attr: fuse.Attr{
-				Mode: epCfg.FilePerm,
-			},
 		}
 		var err error
 		node.cons, err = r.bus.GetConsumer(epCfg.Name, epCfg.Subjects)
 		if err != nil {
 			r.sl.Warn("Cannot get consumer", "err", err, "name", epCfg.Name, "subjects", epCfg.Subjects)
 		}
-		ch := r.NewPersistentInode(ctx, node, fs.StableAttr{Ino: 2})
+
+		ch := r.NewPersistentInode(ctx, node, fs.StableAttr{Ino: uint64(i + 1)})
 		r.AddChild(epCfg.FileName, ch, false)
 	}
 

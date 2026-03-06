@@ -31,7 +31,6 @@ type EndpointInode struct {
 	msgChan  chan jetstream.Msg
 	stopChan chan bool
 	mu       sync.Mutex
-	Attr     fuse.Attr
 
 	isOpen     bool
 	timer      *time.Timer
@@ -45,17 +44,19 @@ var _ = (fs.NodeReader)((*EndpointInode)(nil))
 // var _ = (fs.NodeWriter)((*EndpointInode)(nil))
 // var _ = (fs.NodeSetattrer)((*EndpointInode)(nil))
 var _ = (fs.NodeFlusher)((*EndpointInode)(nil))
-var _ = (fs.NodeAllocater)((*EndpointInode)(nil))
+// var _ = (fs.NodeAllocater)((*EndpointInode)(nil))
 var _ = (fs.NodeGetattrer)((*EndpointInode)(nil))
 
-func (f *EndpointInode) Allocate(ctx context.Context, fh fs.FileHandle, off uint64, size uint64, mode uint32) syscall.Errno {
-	f.sl.Info("Allocate")
+// func (f *EndpointInode) Allocate(ctx context.Context, fh fs.FileHandle, off uint64, size uint64, mode uint32) syscall.Errno {
+// 	f.sl.Info("Allocate")
 
-	return 0
-}
+// 	return 0
+// }
 
 func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandle, fuseFlags uint32, errno syscall.Errno) {
-	f.sl.Info("Open", "fh", fh)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sl.Debug("Open", "fh", fh)
 	f.isOpen = true
 	f.msgChan = make(chan jetstream.Msg, 1)
 	f.stopChan = make(chan bool)
@@ -89,12 +90,16 @@ func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandl
 }
 
 func (f *EndpointInode) Flush(ctx context.Context, fh fs.FileHandle) syscall.Errno {
-	f.sl.Info("Flush")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sl.Debug("Flush")
 	f.isOpen = false
 	if f.consCtx != nil {
 		f.consCtx.Stop()
 	}
-	f.timer.Stop()
+	if f.timer != nil {
+		f.timer.Stop()
+	}
 	close(f.msgChan)
 	close(f.stopChan)
 	return 0
@@ -108,9 +113,14 @@ func (f *EndpointInode) Flush(ctx context.Context, fh fs.FileHandle) syscall.Err
 func (f *EndpointInode) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse.AttrOut) syscall.Errno {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out.Attr = f.Attr
+	out.Attr = fuse.Attr{
+		Mode: f.epCfg.FilePerm,
+	}
 	out.Mtime = uint64(time.Now().Unix())
-	out.Attr.Size = 42 //FIXME
+	if ci, err := f.cons.Info(ctx); err == nil {
+		out.Attr.Size = ci.NumPending
+	}
+
 	// out.Attr.Size = uint64(len(f.Data))
 	return fs.OK
 }
@@ -123,10 +133,10 @@ func (f *EndpointInode) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse
 // }
 
 func (f *EndpointInode) Read(ctx context.Context, fh fs.FileHandle, dest []byte, off int64) (fuse.ReadResult, syscall.Errno) {
-	f.sl.Debug("Read")
-	ll := f.sl
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	ll := f.sl
+	ll.Debug("Read")
 
 	select {
 	case msg := <-f.msgChan:
