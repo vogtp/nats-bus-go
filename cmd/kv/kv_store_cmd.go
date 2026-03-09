@@ -11,7 +11,7 @@ import (
 
 func Get() *cobra.Command {
 	kvStoreTestCmd.AddCommand(kvLsStoreCmd)
-	kvStoreTestCmd.AddCommand(kvAddTestdataStoreCmd)
+	kvStoreTestCmd.AddCommand(kvAddTestCfgStoreCmd)
 	kvStoreTestCmd.AddCommand(kvAddStoreCmd)
 	kvStoreTestCmd.AddCommand(kvGetStoreCmd)
 	kvStoreTestCmd.AddCommand(kvWatchStoreCmd)

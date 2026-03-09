@@ -11,9 +11,9 @@ import (
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
 )
 
-var kvAddTestdataStoreCmd = &cobra.Command{
-	Use:           "testdata [name] <csv|json> <subject>",
-	Aliases:       []string{"t", "td"},
+var kvAddTestCfgStoreCmd = &cobra.Command{
+	Use:           "testconfig [name] <csv|json> <subject>",
+	Aliases:       []string{"cfg", "tc", "testcfg"},
 	SilenceErrors: true,
 	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, args []string) error {
