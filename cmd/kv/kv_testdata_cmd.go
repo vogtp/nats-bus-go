@@ -53,7 +53,7 @@ var kvAddTestdataStoreCmd = &cobra.Command{
 			return err
 		}
 
-		fmt.Printf("Generating testdata for %s\n", hostname)
+		fmt.Printf("Generating testdata %s %s for %s\n", name, epType, hostname)
 		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.name", endpoint.BaseConfigKey, hostname, name), name)
 		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.type", endpoint.BaseConfigKey, hostname, name), epType)
 		kv.PutString(ctx, fmt.Sprintf("%s.%s.%s.fileName", endpoint.BaseConfigKey, hostname, name), fileName)
