@@ -3,6 +3,8 @@ package fuse
 import (
 	"context"
 	"log/slog"
+	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/hanwen/go-fuse/v2/fs"
@@ -31,14 +33,34 @@ func (r *EndpointRoot) OnAdd(ctx context.Context) {
 		if err != nil {
 			r.sl.Warn("Cannot get consumer", "err", err, "name", epCfg.Name, "subjects", epCfg.Subjects)
 		}
-
 		ch := r.NewPersistentInode(ctx, node, fs.StableAttr{Ino: uint64(i + 1)})
-		r.AddChild(epCfg.FileName, ch, false)
+		r.addChild(ctx, epCfg, ch)
 	}
 
 }
 
+func (r *EndpointRoot) addChild(ctx context.Context, epCfg endpoint.Config, ch *fs.Inode) (success bool) {
+	p := r.EmbeddedInode()
+	ll:=r.sl.With("filename",epCfg.FileName, "path", filepath.Dir(epCfg.FileName), "Base",filepath.Base(epCfg.FileName))
+	for _, dir := range strings.Split(filepath.Dir(epCfg.FileName), "/") {
+		if len(dir) == 0 || dir == "." || dir == ".." {
+			continue
+		}
+		ll.Warn("Create directory node","dir",dir)
+		ch := p.GetChild(dir)
+		if ch == nil {
+			ch = p.NewPersistentInode(ctx,
+				&fs.Inode{},
+				fs.StableAttr{Mode: syscall.S_IFDIR})
+			p.AddChild(dir, ch, false)
+		}
+		p = ch
+	}
+	ll.Info("Create file")
+	return p.AddChild(filepath.Base(epCfg.FileName), ch, false)
+}
+
 func (r *EndpointRoot) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse.AttrOut) syscall.Errno {
 	out.Mode = 0755
-	return 0
+	return fs.OK
 }
