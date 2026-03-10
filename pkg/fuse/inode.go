@@ -1,6 +1,7 @@
 package fuse
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -40,6 +41,7 @@ type EndpointInode struct {
 
 var _ = (fs.NodeOpener)((*EndpointInode)(nil))
 var _ = (fs.NodeReader)((*EndpointInode)(nil))
+var _ = (fs.NodeWriter)((*EndpointInode)(nil))
 var _ = (fs.NodeFlusher)((*EndpointInode)(nil))
 var _ = (fs.NodeGetattrer)((*EndpointInode)(nil))
 
@@ -80,6 +82,11 @@ func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandl
 }
 
 func (f *EndpointInode) Flush(ctx context.Context, fh fs.FileHandle) syscall.Errno {
+	defer func() {
+		if r := recover(); r != nil {
+			f.sl.Error("Recovered panic in flush", "err", r)
+		}
+	}()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sl.Debug("Flush")
@@ -99,8 +106,8 @@ func (f *EndpointInode) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out.Attr = fuse.Attr{
-		Mode:  f.epCfg.FilePerm,
-	//	Owner: fuse.Owner{Uid: 1000, Gid: 1000},  FIXME set owner?
+		Mode: f.epCfg.FilePerm,
+		//	Owner: fuse.Owner{Uid: 1000, Gid: 1000},  FIXME set owner?
 	}
 	out.Mtime = uint64(time.Now().Unix())
 	if ci, err := f.cons.Info(ctx); err == nil {
@@ -171,6 +178,15 @@ func (f *EndpointInode) tmpl() (*template.Template, error) {
 
 }
 
+func (f *EndpointInode) Write(ctx context.Context, fh fs.FileHandle, data []byte, off int64) (written uint32, errno syscall.Errno) {
+	r := bytes.NewReader(data)
+	s := bufio.NewScanner(r)
+	for s.Scan() {
+		fmt.Printf("%q\n", s.Text())
+	}
+	return uint32(len(data)), fs.OK
+}
+
 // var _ = (fs.NodeAllocater)((*EndpointInode)(nil))
 
 // func (f *EndpointInode) Allocate(ctx context.Context, fh fs.FileHandle, off uint64, size uint64, mode uint32) syscall.Errno {
@@ -186,11 +202,11 @@ func (f *EndpointInode) tmpl() (*template.Template, error) {
 // 	return 0, fs.OK
 // }
 
-// var _ = (fs.NodeSetattrer)((*EndpointInode)(nil))
+var _ = (fs.NodeSetattrer)((*EndpointInode)(nil))
 
-// func (f *EndpointInode) Setattr(ctx context.Context, fh fs.FileHandle, in *fuse.SetAttrIn, out *fuse.AttrOut) syscall.Errno {
-// 	f.mu.Lock()
-// 	defer f.mu.Unlock()
-// 	out.Attr = f.Attr
-// 	return fs.OK
-// }
+func (f *EndpointInode) Setattr(ctx context.Context, fh fs.FileHandle, in *fuse.SetAttrIn, out *fuse.AttrOut) syscall.Errno {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	//out.Attr = f.Attr
+	return fs.OK
+}
