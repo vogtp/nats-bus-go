@@ -24,7 +24,7 @@ type EndpointInode struct {
 	sl  *slog.Logger
 	idx int
 
-	epCfg   endpoint.Config
+	epc     endpoint.Connector
 	bus     *bus.Bus
 	cons    jetstream.Consumer
 	consCtx jetstream.ConsumeContext
@@ -48,16 +48,16 @@ var _ = (fs.NodeGetattrer)((*EndpointInode)(nil))
 func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandle, fuseFlags uint32, errno syscall.Errno) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.sl.Debug("Open", "fh", fh)
+	f.sl.Info("Open", "fh", fh)
 	f.isOpen = true
 	f.msgChan = make(chan jetstream.Msg, 1)
 	f.stopChan = make(chan bool)
 	errChan := make(chan error)
-	f.timer = time.NewTimer(f.epCfg.Timeout)
+	f.timer = time.NewTimer(f.epc.Timeout)
 	last := time.Now()
 	go func() {
 		for range f.timer.C {
-			if !f.isOpen || time.Since(last) < f.epCfg.Timeout-10*time.Millisecond {
+			if !f.isOpen || time.Since(last) < f.epc.Timeout-10*time.Millisecond {
 				continue
 			}
 			f.stopChan <- true
@@ -68,16 +68,17 @@ func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandl
 		f.consCtx, err = f.cons.Consume(func(msg jetstream.Msg) {
 			f.msgChan <- msg
 			f.sl.Debug("Got message")
-			f.timer.Reset(f.epCfg.Timeout)
+			f.timer.Reset(f.epc.Timeout)
 			last = time.Now()
 		})
 		errChan <- err
 	}()
 	err := <-errChan
 	if err != nil {
+		f.sl.Warn("Could not start consumer", "err", err)
 		return nil, fuse.FOPEN_DIRECT_IO, fs.ToErrno(fmt.Errorf("consuming bus: %w", err))
 	}
-	f.sl.Info("Opened")
+	f.sl.Debug("Opened")
 	return nil, fuse.FOPEN_DIRECT_IO, fs.OK
 }
 
@@ -89,7 +90,7 @@ func (f *EndpointInode) Flush(ctx context.Context, fh fs.FileHandle) syscall.Err
 	}()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.sl.Debug("Flush")
+	f.sl.Info("Flush")
 	f.isOpen = false
 	if f.consCtx != nil {
 		f.consCtx.Stop()
@@ -99,14 +100,15 @@ func (f *EndpointInode) Flush(ctx context.Context, fh fs.FileHandle) syscall.Err
 	}
 	close(f.msgChan)
 	close(f.stopChan)
-	return 0
+	return fs.OK
 }
 
 func (f *EndpointInode) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse.AttrOut) syscall.Errno {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.sl.Debug("Read")
 	out.Attr = fuse.Attr{
-		Mode: f.epCfg.FilePerm,
+		Mode: f.epc.FilePerm,
 		//	Owner: fuse.Owner{Uid: 1000, Gid: 1000},  FIXME set owner?
 	}
 	out.Mtime = uint64(time.Now().Unix())
@@ -162,18 +164,18 @@ func (f *EndpointInode) Read(ctx context.Context, fh fs.FileHandle, dest []byte,
 }
 
 func (f *EndpointInode) tmpl() (*template.Template, error) {
-	if f.cachedTmpl != nil && f.oldFormat == f.epCfg.Format {
+	if f.cachedTmpl != nil && f.oldFormat == f.epc.Format {
 		return f.cachedTmpl, nil
 	}
-	if !strings.HasSuffix(f.epCfg.Format, "\n") {
-		f.epCfg.Format = fmt.Sprintf("%s\n", f.epCfg.Format)
+	if !strings.HasSuffix(f.epc.Format, "\n") {
+		f.epc.Format = fmt.Sprintf("%s\n", f.epc.Format)
 	}
-	tmpl, err := template.New(f.epCfg.Name).Parse(f.epCfg.Format)
+	tmpl, err := template.New(f.epc.Name).Parse(f.epc.Format)
 	if err != nil {
 		return nil, err
 	}
 	f.cachedTmpl = tmpl
-	f.oldFormat = f.epCfg.Format
+	f.oldFormat = f.epc.Format
 	return f.cachedTmpl, nil
 
 }
@@ -193,13 +195,6 @@ func (f *EndpointInode) Write(ctx context.Context, fh fs.FileHandle, data []byte
 // 	f.sl.Info("Allocate")
 
 // 	return 0
-// }
-
-// var _ = (fs.NodeWriter)((*EndpointInode)(nil))
-
-// func (f *EndpointInode) Write(ctx context.Context, fh fs.FileHandle, data []byte, off int64) (uint32, syscall.Errno) {
-// 	f.SL.Info("Write")
-// 	return 0, fs.OK
 // }
 
 var _ = (fs.NodeSetattrer)((*EndpointInode)(nil))

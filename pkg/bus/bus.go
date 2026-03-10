@@ -60,7 +60,7 @@ func (b *Bus) GetConsumer(name string, filterSubjects []string) (jetstream.Consu
 		Name:           name,
 		Durable:        name,
 		FilterSubjects: filterSubjects,
-		AckWait:        time.Second, // week,
+		AckWait:        week, //FIXME
 		MaxAckPending:  1,
 	})
 }

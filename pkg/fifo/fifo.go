@@ -13,10 +13,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func Create(sl *slog.Logger, epCfg endpoint.Config) (*File, error) {
+func Create(sl *slog.Logger, epc endpoint.Connector) (*File, error) {
 	f := &File{
-		sl:  sl.With("file.path", epCfg.FileName),
-		cfg: epCfg,
+		sl:  sl.With("file.path", epc.FileName),
+		epc: epc,
 	}
 	_, err := f.tmpl()
 	if err != nil {
@@ -27,7 +27,7 @@ func Create(sl *slog.Logger, epCfg endpoint.Config) (*File, error) {
 
 type File struct {
 	sl  *slog.Logger
-	cfg endpoint.Config
+	epc endpoint.Connector
 	fd  int
 	mu  sync.Mutex
 
@@ -45,25 +45,25 @@ func (f *File) Open() error {
 	if err := f.Remove(); err != nil {
 		return err
 	}
-	if err := syscall.Mkfifo(f.cfg.FileName, f.cfg.FilePerm); err != nil {
+	if err := syscall.Mkfifo(f.epc.FileName, f.epc.FilePerm); err != nil {
 		return fmt.Errorf("create fifo: %w", err)
 	}
-	f.sl.Debug("Opening fifo", "file.name", f.cfg.FileName)
-	fd, err := unix.Open(f.cfg.FileName, unix.O_WRONLY, f.cfg.FilePerm)
+	f.sl.Debug("Opening fifo", "file.name", f.epc.FileName)
+	fd, err := unix.Open(f.epc.FileName, unix.O_WRONLY, f.epc.FilePerm)
 	if err != nil {
-		return fmt.Errorf("create %s: %w", f.cfg.FileName, err)
+		return fmt.Errorf("create %s: %w", f.epc.FileName, err)
 	}
 	f.fd = fd
-	f.sl.Debug("Opened fifo", "file.name", f.cfg.FileName)
+	f.sl.Debug("Opened fifo", "file.name", f.epc.FileName)
 	return nil
 }
 
 func (f *File) Remove() error {
-	if err := os.Remove(f.cfg.FileName); err != nil {
+	if err := os.Remove(f.epc.FileName); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
-		return fmt.Errorf("remove %q: %w", f.cfg.FileName, err)
+		return fmt.Errorf("remove %q: %w", f.epc.FileName, err)
 	}
 	return nil
 }
@@ -86,7 +86,7 @@ func (f *File) Close() error {
 }
 
 func (f *File) String() string {
-	return f.cfg.FileName
+	return f.epc.FileName
 }
 
 func (f *File) Write(b []byte) error {
@@ -100,7 +100,7 @@ func (f *File) Write(b []byte) error {
 	// this blocks until a read call happens
 	cnt, err := unix.Write(f.fd, b)
 	if err != nil {
-		return fmt.Errorf("writing %q (%d): %w", f.cfg.FileName, f.fd, err)
+		return fmt.Errorf("writing %q (%d): %w", f.epc.FileName, f.fd, err)
 	}
 	if cnt != len(b) {
 		return fmt.Errorf("no enough written! should %d have %d", len(b), cnt)

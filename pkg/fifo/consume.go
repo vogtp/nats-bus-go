@@ -15,8 +15,8 @@ import (
 )
 
 func (f *File) Consume(ctx context.Context, b *bus.Bus) error {
-	ll := f.sl.With("bus.subject", f.cfg.Subjects)
-	cons, err := b.GetConsumer(f.cfg.Name, f.cfg.Subjects)
+	ll := f.sl.With("bus.subject", f.epc.Subjects)
+	cons, err := b.GetConsumer(f.epc.Name, f.epc.Subjects)
 	if err != nil {
 		return fmt.Errorf("create bus consumer: %w", err)
 	}
@@ -40,8 +40,8 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus) error {
 		if err := f.Open(); err != nil {
 			ll.Warn("Error reopening fifo", "err", err)
 		}
-		f.sl.Info("Starting flush timeout ticker", "timeout", f.cfg.Timeout)
-		timer := time.NewTicker(f.cfg.Timeout - 10*time.Millisecond)
+		f.sl.Info("Starting flush timeout ticker", "timeout", f.epc.Timeout)
+		timer := time.NewTicker(f.epc.Timeout - 10*time.Millisecond)
 		idx := 0
 		last := time.Now()
 		flushed := true
@@ -51,7 +51,7 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus) error {
 			case <-ctx.Done():
 				return
 			case <-timer.C:
-				if flushed || time.Since(last) < f.cfg.Timeout {
+				if flushed || time.Since(last) < f.epc.Timeout {
 					continue
 				}
 				if !mu.TryLock() {
@@ -117,17 +117,17 @@ func (f *File) Consume(ctx context.Context, b *bus.Bus) error {
 }
 
 func (f *File) tmpl() (*template.Template, error) {
-	if f.cachedTmpl != nil && f.oldFormat == f.cfg.Format {
+	if f.cachedTmpl != nil && f.oldFormat == f.epc.Format {
 		return f.cachedTmpl, nil
 	}
-	if !strings.HasSuffix(f.cfg.Format, "\n") {
-		f.cfg.Format = fmt.Sprintf("%s\n", f.cfg.Format)
+	if !strings.HasSuffix(f.epc.Format, "\n") {
+		f.epc.Format = fmt.Sprintf("%s\n", f.epc.Format)
 	}
-	tmpl, err := template.New(f.cfg.Name).Parse(f.cfg.Format)
+	tmpl, err := template.New(f.epc.Name).Parse(f.epc.Format)
 	if err != nil {
 		return nil, err
 	}
 	f.cachedTmpl = tmpl
-	f.oldFormat = f.cfg.Format
+	f.oldFormat = f.epc.Format
 	return f.cachedTmpl, nil
 }

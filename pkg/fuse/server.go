@@ -10,12 +10,12 @@ import (
 	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
 )
 
-func Start(ctx context.Context, ll *slog.Logger, mountpoint string, bus *bus.Bus, epCfgs []endpoint.Config) (func() error, error) {
+func Start(ctx context.Context, ll *slog.Logger, mountpoint string, bus *bus.Bus, epcs []endpoint.Connector) (func() error, error) {
 	opts := &fs.Options{
 		Logger: log.Default(),
 	}
 	opts.Debug = ll.Enabled(ctx, slog.LevelDebug)
-	root := &EndpointRoot{bus: bus, epCfgs: epCfgs, sl: ll}
+	root := &EndpointRoot{bus: bus, epcs: epcs, sl: ll}
 	server, err := fs.Mount(mountpoint, root, opts)
 	if err != nil {
 		server.Unmount()

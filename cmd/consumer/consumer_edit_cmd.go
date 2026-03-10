@@ -63,7 +63,7 @@ func chooseEndpoint(ctx context.Context, ll *slog.Logger, kv jetstream.KeyValue,
 	for i, ep := range eps {
 		endpoints[i] = ep.Name
 	}
-	slices.SortFunc(eps, func(a, b endpoint.Config) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(eps, func(a, b endpoint.Connector) int { return strings.Compare(a.Name, b.Name) })
 	prompt := promptui.Select{
 		Label: "Select Endpoint",
 		Items: eps,

@@ -43,7 +43,7 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 	ll := logger.New()
 	tmpl := `{ "time":"{{.Now}}", "id":{{.Idx}}, "subject":"{{.Subject}}", "data": {{.Data}} }
 	`
-	epCfg := endpoint.Config{
+	epc := endpoint.Connector{
 		Name:     name,
 		FileName: name,
 		FilePerm: 0666,
@@ -51,7 +51,7 @@ func fifoWrite(ctx context.Context, name string, subj string) error {
 		Timeout:  500 * time.Millisecond,
 		Subjects: []string{subj},
 	}
-	fifo, err := fifo.Create(ll, epCfg)
+	fifo, err := fifo.Create(ll, epc)
 	if err != nil {
 		return fmt.Errorf("create fifo: %w", err)
 	}
