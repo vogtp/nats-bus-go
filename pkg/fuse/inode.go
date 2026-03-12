@@ -39,6 +39,22 @@ type EndpointInode struct {
 	cachedTmpl *template.Template
 }
 
+func newEndpointInode(sl *slog.Logger, bus *bus.Bus, epc endpoint.Connector) (*EndpointInode, error) {
+	cons, err := bus.GetConsumer(epc.Name, epc.Subjects)
+	if err != nil {
+		return nil, fmt.Errorf("get consumer: %w", &err)
+	}
+	f := &EndpointInode{
+		bus:  bus,
+		sl:   sl.With("endpoint_connector", epc),
+		epc:  epc,
+		cons: cons,
+	}
+	f.msgChan = make(chan jetstream.Msg, 1)
+	f.stopChan = make(chan bool)
+	return f, nil
+}
+
 var _ = (fs.NodeOpener)((*EndpointInode)(nil))
 var _ = (fs.NodeReader)((*EndpointInode)(nil))
 var _ = (fs.NodeWriter)((*EndpointInode)(nil))
@@ -50,9 +66,8 @@ func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandl
 	defer f.mu.Unlock()
 	f.sl.Info("Open", "fh", fh)
 	f.isOpen = true
-	f.msgChan = make(chan jetstream.Msg, 1)
-	f.stopChan = make(chan bool)
 	errChan := make(chan error)
+	defer close(errChan)
 	f.timer = time.NewTimer(f.epc.Timeout)
 	last := time.Now()
 	go func() {
@@ -103,8 +118,6 @@ func (f *EndpointInode) Flush(ctx context.Context, fh fs.FileHandle) syscall.Err
 	if f.timer != nil {
 		f.timer.Stop()
 	}
-	close(f.msgChan)
-	close(f.stopChan)
 	return fs.OK
 }
 

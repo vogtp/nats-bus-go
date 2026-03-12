@@ -23,15 +23,10 @@ type EndpointRoot struct {
 func (r *EndpointRoot) OnAdd(ctx context.Context) {
 	for i, epc := range r.epcs {
 		// fs.MemRegularFile
-		node := &EndpointInode{
-			bus: r.bus,
-			sl:  r.sl.With("endpoint_connector", epc),
-			epc: epc,
-		}
-		var err error
-		node.cons, err = r.bus.GetConsumer(epc.Name, epc.Subjects)
+		node, err := newEndpointInode(r.sl, r.bus, epc)
 		if err != nil {
-			r.sl.Warn("Cannot get consumer", "err", err, "name", epc.Name, "subjects", epc.Subjects)
+			r.sl.Warn("Cannot create endpoint connector", "err", err, "endpoint.connector", epc)
+			continue
 		}
 		ch := r.NewPersistentInode(ctx, node, fs.StableAttr{Ino: uint64(i + 1)})
 		r.addChild(ctx, epc, ch)
