@@ -66,6 +66,11 @@ func (f *EndpointInode) Open(ctx context.Context, flags uint32) (fh fs.FileHandl
 	go func() {
 		var err error
 		f.consCtx, err = f.cons.Consume(func(msg jetstream.Msg) {
+			defer func() {
+				if r := recover(); r != nil {
+					f.sl.Error("Panic while consuming", "err", r)
+				}
+			}()
 			f.msgChan <- msg
 			f.sl.Debug("Got message")
 			f.timer.Reset(f.epc.Timeout)
