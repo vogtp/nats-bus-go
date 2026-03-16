@@ -1,7 +1,6 @@
 package fuse
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -57,7 +56,6 @@ func newEndpointInode(sl *slog.Logger, bus *bus.Bus, epc endpoint.Connector) (*E
 
 var _ = (fs.NodeOpener)((*EndpointInode)(nil))
 var _ = (fs.NodeReader)((*EndpointInode)(nil))
-var _ = (fs.NodeWriter)((*EndpointInode)(nil))
 var _ = (fs.NodeFlusher)((*EndpointInode)(nil))
 var _ = (fs.NodeGetattrer)((*EndpointInode)(nil))
 
@@ -198,15 +196,6 @@ func (f *EndpointInode) tmpl() (*template.Template, error) {
 
 }
 
-func (f *EndpointInode) Write(ctx context.Context, fh fs.FileHandle, data []byte, off int64) (written uint32, errno syscall.Errno) {
-	r := bytes.NewReader(data)
-	s := bufio.NewScanner(r)
-	for s.Scan() {
-		fmt.Printf("%q\n", s.Text())
-	}
-	return uint32(len(data)), fs.OK
-}
-
 // var _ = (fs.NodeAllocater)((*EndpointInode)(nil))
 
 // func (f *EndpointInode) Allocate(ctx context.Context, fh fs.FileHandle, off uint64, size uint64, mode uint32) syscall.Errno {
@@ -214,12 +203,3 @@ func (f *EndpointInode) Write(ctx context.Context, fh fs.FileHandle, data []byte
 
 // 	return 0
 // }
-
-var _ = (fs.NodeSetattrer)((*EndpointInode)(nil))
-
-func (f *EndpointInode) Setattr(ctx context.Context, fh fs.FileHandle, in *fuse.SetAttrIn, out *fuse.AttrOut) syscall.Errno {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	//out.Attr = f.Attr
-	return fs.OK
-}
