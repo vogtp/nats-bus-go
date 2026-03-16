@@ -8,8 +8,8 @@ import (
 	"syscall"
 
 	"github.com/hanwen/go-fuse/v2/fs"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
+	"github.com/vogtp/nats-bus-go/pkg/bus"
+	"github.com/vogtp/nats-bus-go/pkg/endpoint"
 )
 
 func Start(ctx context.Context, ll *slog.Logger, mountpoint string, bus *bus.Bus, epcs []endpoint.Connector) (func() error, error) {

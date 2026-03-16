@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
+	"github.com/vogtp/nats-bus-go/pkg/bus"
+	"github.com/vogtp/nats-bus-go/pkg/endpoint"
+	"github.com/vogtp/nats-bus-go/pkg/logger"
 )
 
 var kvAddTestCfgStoreCmd = &cobra.Command{

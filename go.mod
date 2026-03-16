@@ -1,4 +1,4 @@
-module gitlab.its.unibas.ch/ngi/oim-bus-go
+module github.com/vogtp/nats-bus-go
 
 go 1.25.1
 

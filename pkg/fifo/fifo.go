@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"text/template"
 
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
+	"github.com/vogtp/nats-bus-go/pkg/endpoint"
 	"golang.org/x/sys/unix"
 )
 

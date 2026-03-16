@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
+	"github.com/vogtp/nats-bus-go/pkg/bus"
+	"github.com/vogtp/nats-bus-go/pkg/logger"
 )
 
 func Get() *cobra.Command {

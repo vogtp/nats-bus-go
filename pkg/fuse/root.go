@@ -9,8 +9,8 @@ import (
 
 	"github.com/hanwen/go-fuse/v2/fs"
 	"github.com/hanwen/go-fuse/v2/fuse"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/endpoint"
+	"github.com/vogtp/nats-bus-go/pkg/bus"
+	"github.com/vogtp/nats-bus-go/pkg/endpoint"
 )
 
 type EndpointRoot struct {

@@ -6,7 +6,7 @@ import (
 	"os/signal"
 
 	"github.com/spf13/cobra"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/cmd"
+	"github.com/vogtp/nats-bus-go/cmd"
 )
 
 func main() {

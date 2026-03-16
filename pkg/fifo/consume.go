@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/bus"
+	"github.com/vogtp/nats-bus-go/pkg/bus"
 )
 
 func (f *File) Consume(ctx context.Context, b *bus.Bus) error {

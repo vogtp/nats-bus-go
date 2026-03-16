@@ -2,11 +2,11 @@ package cmd
 
 import (
 	"github.com/spf13/cobra"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/cmd/consumer"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/cmd/kv"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/cmd/test"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/cfg"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/logger"
+	"github.com/vogtp/nats-bus-go/cmd/consumer"
+	"github.com/vogtp/nats-bus-go/cmd/kv"
+	"github.com/vogtp/nats-bus-go/cmd/test"
+	"github.com/vogtp/nats-bus-go/pkg/cfg"
+	"github.com/vogtp/nats-bus-go/pkg/logger"
 )
 
 // New creates a cobra

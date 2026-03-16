@@ -8,7 +8,7 @@ import (
 	"log/slog"
 
 	"github.com/spf13/viper"
-	"gitlab.its.unibas.ch/ngi/oim-bus-go/pkg/cfg"
+	"github.com/vogtp/nats-bus-go/pkg/cfg"
 )
 
 var level slog.LevelVar
